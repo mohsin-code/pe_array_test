@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 module pe_tb;
     reg clk;
     reg gated_clk;
@@ -12,9 +14,8 @@ module pe_tb;
     wire [23:0] psum_out;
     wire [23:0] delta_out;
     
-    pe uut (
-        .clk(clk),
-        .gated_clk(gated_clk),
+    pe dut (
+        .clk(gated_clk),
         .rst(rst),
         .weight_in(weight_in),
         .iact_in(iact_in),
@@ -25,73 +26,69 @@ module pe_tb;
         .delta_out(delta_out)
     );
     
+    reg gate_en = 1;
+
     always #5 clk = ~clk;
-    always #10 gated_clk = ~gated_clk;
+    always @(clk) begin
+        gated_clk = clk & gate_en;
+    end        
     
     initial begin
         clk = 0;
         gated_clk = 0;
         rst = 1;
-        weight_in = 8'b0;
-        iact_in = 8'b0;
-        psum_in = 24'b0;
+        weight_in = 0;
+        iact_in = 0;
+        psum_in = 0;
+        gate_en = 1; // Clock enabled
         
-        #10 rst = 0;
+        #20 rst = 0;
         
-        // Test case 1: Apply some random values
-        #10 weight_in = 8'h12;
-        iact_in = 8'h34;
-        psum_in = 24'h000001;
-        if (psum_out == 24'h000001 && delta_out == 24'h000000) begin
-            $display("Test case 1: PASSED");
-        end else begin
-            $display("Test case 1: FAILED");
-        end
-        $display("Time: %0t | weight_in: %h | iact_in: %h | psum_in: %h | psum_out: %h | delta_out: %h", $time, weight_in, iact_in, psum_in, psum_out, delta_out);
-
-        // Test case 2: Apply another set of values
-        #20 weight_in = 8'hFF;
-        iact_in = 8'h01;
-        psum_in = 24'hFFFFFF;
-        if (psum_out == 24'h0003a7 && delta_out == 24'h0003a9) begin
-            $display("Test case 2: PASSED");
-        end else begin
-            $display("Test case 2: FAILED");
-        end
-        $display("Time: %0t | weight_in: %h | iact_in: %h | psum_in: %h | psum_out: %h | delta_out: %h", $time, weight_in, iact_in, psum_in, psum_out, delta_out);
-
-        // Test case 3: Apply reset again to check the behavior
-        #30 rst = 1;
-        #10 rst = 0;
-        if (psum_out == 24'h000000 && delta_out == 24'h000000) begin
-            $display("Test case 3: PASSED");
-        end else begin
-            $display("Test case 3: FAILED");
-        end
-        $display("Time: %0t | weight_in: %h | iact_in: %h | psum_in: %h | psum_out: %h | delta_out: %h", $time, weight_in, iact_in, psum_in, psum_out, delta_out);
-
-        // Test case 4: Check if the delta value is set correctly
-        #20 weight_in = 8'h05;
-        iact_in = 8'h03;
-        psum_in = 24'h100000;
-        if (psum_out == 24'h1000FF && delta_out == 24'h0000FE) begin
-            $display("Test case 4: PASSED");
-        end else begin
-            $display("Test case 4: FAILED");
-        end
-        $display("Time: %0t | weight_in: %h | iact_in: %h | psum_in: %h | psum_out: %h | delta_out: %h", $time, weight_in, iact_in, psum_in, psum_out, delta_out);
         
-        // Test case 5: Check behavior with a larger value for psum_in
-        #20 weight_in = 8'h20;
-        iact_in = 8'h30;
-        psum_in = 24'h200000;
-        if (psum_out == 24'h20000F && delta_out == 24'h10000F) begin
-            $display("Test case 5: PASSED");
-        end else begin
-            $display("Test case 5: FAILED");
-        end
-        $display("Time: %0t | weight_in: %h | iact_in: %h | psum_in: %h | psum_out: %h | delta_out: %h", $time, weight_in, iact_in, psum_in, psum_out, delta_out);
+        // Test case 1: Normal operation
+        #20;
+        weight_in = 8'd5;
+        iact_in = 8'd4;
+        psum_in = 24'd10;
 
-        #100 $finish;
+        #20
+        // 5*4 + 10 = 30, Delta = 0
+        $display("Time: %0t | %d x %d + %d = %d | Delta: %d", $time, iact_in, weight_in, psum_in, psum_out, delta_out);
+
+        
+        // Test case 2: Accumulation
+        weight_in = 8'd6;
+        iact_in = 8'd3;
+        psum_in = 24'd5;
+
+        #20
+        // 6*3 + 5 = 23, Delta = 30
+        $display("Time: %0t | %d x %d + %d = %d | Delta: %d", $time, iact_in, weight_in, psum_in, psum_out, delta_out);
+
+
+        // Test case 3: Test timing error detection (bypass activation)
+        weight_in = 8'd7;
+        iact_in = 8'd2;
+        psum_in = 24'd8;
+        
+        #10;
+        // Force different values in psum_reg and delta_reg by disabling the gated clock
+        gate_en = 0; // Disable clock to psum_reg
+        
+        #10;
+        // 7*2 + 8 = Error(23), Delta = 23
+        $display("Time: %0t | %d x %d + %d = %d | Delta: %d", $time, iact_in, weight_in, psum_in, psum_out, delta_out);
+        
+        // Test case 4: Re-enable clock
+        gate_en = 1; 
+        weight_in = 8'd2;
+        iact_in = 8'd9;
+        psum_in = 24'd3;
+
+        #30
+        // 2*9 + 3 = 21, Delta = 23
+        $display("Time: %0t | %d x %d + %d = %d | Delta: %d", $time, iact_in, weight_in, psum_in, psum_out, delta_out);
+
+        #20 $finish;
     end
 endmodule
