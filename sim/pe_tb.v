@@ -15,8 +15,9 @@ module pe_tb;
     wire [23:0] delta_out;
     
     pe dut (
-        .clk(gated_clk),
+        .clk(clk),
         .rst(rst),
+        .gated_clk(gated_clk),
         .weight_in(weight_in),
         .iact_in(iact_in),
         .psum_in(psum_in),

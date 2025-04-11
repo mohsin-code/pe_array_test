@@ -1,5 +1,5 @@
 module pe (
-    input clk, rst,
+    input clk, rst, gated_clk,
     
     input [7:0] weight_in, iact_in,
     input [23:0] psum_in,
@@ -20,7 +20,7 @@ module pe (
         end
     end
 
-    always @(posedge clk) begin
+    always @(posedge gated_clk) begin
         if (rst) begin
             psum_reg <= 24'b0;
         end else begin
@@ -33,7 +33,7 @@ module pe (
         end
     end
     
-    always @(negedge clk) begin
+    always @(negedge gated_clk) begin
         if (rst) begin
             delta_reg <= 24'b0;
         end else begin
