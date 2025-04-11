@@ -9,6 +9,7 @@ module pe (
 );
     reg [7:0] weight_reg, iact_reg;
     reg [23:0] psum_reg, delta_reg;
+    wire comp_result = (psum_reg == delta_reg);
     
     always @(posedge clk) begin
         if (rst) begin
@@ -25,7 +26,7 @@ module pe (
             psum_reg <= 24'b0;
         end else begin
             // 1 → normal path, 0 → bypass MAC and use delta_reg value
-            if (psum_reg == delta_reg) begin
+            if (comp_result) begin
                 psum_reg <= (weight_reg * iact_reg) + psum_in;
             end else begin
                 psum_reg <= delta_reg;
