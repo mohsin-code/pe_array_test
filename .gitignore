@@ -1,0 +1,6 @@
+work/
+transcript
+*.wlf
+waveforms/*.log
+waveforms/*.vcd
+__pycache__/
