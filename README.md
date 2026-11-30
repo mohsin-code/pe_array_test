@@ -7,7 +7,9 @@ and the only DFT control added to the array is one psum clock gate. An on-chip L
 generates the patterns and a MISR compacts the responses into a signature.
 
 **Status:** stuck-at test implemented and verified. 41 patterns (802 cycles on 4x4)
-detect 774/774 injected stuck-at faults. Transition-delay test is not implemented.
+detect 774/774 injected stuck-at faults. Transition-delay (launch/capture) test
+verified on a single 2x2 cell: 242/242 injected delay faults at the target PE
+detected with 64 patterns, 0 when the capture is not at speed. Not yet array-wide.
 
 ## Layout
 
@@ -29,8 +31,8 @@ waveforms/ build logs and VCD dumps (not tracked)
 ## Quick start (cmd)
 
 ```bat
-cd /d C:\Users\mohsi\Projects\pe_array_test\pe_array_test_vscode
-set QUESTA_BIN=C:\intelFPGA_pro\21.1\questa_fe\win64
+cd /d <path-to-repo>
+set QUESTA_BIN=<questa-install>\win64
 scripts\run_regression.bat
 ```
 
@@ -42,3 +44,5 @@ every testbench. Every result line should read `PASS`.
 - [docs/DESIGN.md](docs/DESIGN.md): architecture, test sequence, LFSR/MISR, limitations
 - [docs/VERIFICATION.md](docs/VERIFICATION.md): testbenches, results, fault coverage
 - [docs/SIMULATION.md](docs/SIMULATION.md): individual commands and options
+- [docs/TDF_REPORT.md](docs/TDF_REPORT.md): transition-delay launch/capture report
+- [docs/VERIFICATION_LOG.md](docs/VERIFICATION_LOG.md): every verification run

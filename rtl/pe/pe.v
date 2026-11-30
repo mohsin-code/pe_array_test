@@ -73,19 +73,45 @@ module pe #(
         end
     endfunction
 
-    wire [WEIGHT_WIDTH-1:0] weight_q = inject(weight_reg, fault_en && fault_node == `FAULT_NODE_WEIGHT_REG, fault_bit, fault_val);
-    wire [ACT_WIDTH-1:0]    act_q    = inject(act_reg,    fault_en && fault_node == `FAULT_NODE_ACT_REG,    fault_bit, fault_val);
-    wire [PSUM_WIDTH-1:0]   psum_q   = inject(psum_reg,   fault_en && fault_node == `FAULT_NODE_PSUM_REG,   fault_bit, fault_val);
-    wire [PSUM_WIDTH-1:0]   delta_q  = inject(delta_reg,  fault_en && fault_node == `FAULT_NODE_DELTA_REG,  fault_bit, fault_val);
+    wire [WEIGHT_WIDTH-1:0] weight_sa = inject(weight_reg, fault_en && fault_node == `FAULT_NODE_WEIGHT_REG, fault_bit, fault_val);
+    wire [ACT_WIDTH-1:0]    act_sa    = inject(act_reg,    fault_en && fault_node == `FAULT_NODE_ACT_REG,    fault_bit, fault_val);
+    wire [PSUM_WIDTH-1:0]   psum_sa   = inject(psum_reg,   fault_en && fault_node == `FAULT_NODE_PSUM_REG,   fault_bit, fault_val);
+    wire [PSUM_WIDTH-1:0]   delta_sa  = inject(delta_reg,  fault_en && fault_node == `FAULT_NODE_DELTA_REG,  fault_bit, fault_val);
 
-    wire [WEIGHT_WIDTH+ACT_WIDTH-1:0] product = inject(weight_q * act_q, fault_en && fault_node == `FAULT_NODE_PRODUCT, fault_bit, fault_val);
-    wire [PSUM_WIDTH-1:0] mac_sum = inject(product + psum_in, fault_en && fault_node == `FAULT_NODE_ADDER, fault_bit, fault_val);
+    // Transition-delay faults (simulation only, TDF_INJECT): tdf_node delays one
+    // bit of a node in the slow direction; passthrough otherwise.
+    wire tdf_on = fault_en && fault_node >= `FAULT_NODE_TDF_BASE;
+    wire [3:0] tdf_node_sel = fault_node - `FAULT_NODE_TDF_BASE;
+    wire [7:0] tdf_excited_node;
+    wire tdf_excited = |tdf_excited_node;
+    wire [7:0] tdf_selected_node;
+    wire tdf_selected_raw = |tdf_selected_node;
+
+    wire [WEIGHT_WIDTH-1:0] weight_q;
+    wire [ACT_WIDTH-1:0]    act_q;
+    wire [PSUM_WIDTH-1:0]   psum_q, delta_q;
+    tdf_node #(.WIDTH(WEIGHT_WIDTH)) u_tdf_weight (.value_in(weight_sa), .active(tdf_on && tdf_node_sel == `FAULT_NODE_WEIGHT_REG), .bit_idx(fault_bit), .slow_to_rise(fault_val), .value_out(weight_q), .excited(tdf_excited_node[0]), .selected_raw(tdf_selected_node[0]));
+    tdf_node #(.WIDTH(ACT_WIDTH))    u_tdf_act    (.value_in(act_sa),    .active(tdf_on && tdf_node_sel == `FAULT_NODE_ACT_REG),    .bit_idx(fault_bit), .slow_to_rise(fault_val), .value_out(act_q),    .excited(tdf_excited_node[1]), .selected_raw(tdf_selected_node[1]));
+    tdf_node #(.WIDTH(PSUM_WIDTH))   u_tdf_psum   (.value_in(psum_sa),   .active(tdf_on && tdf_node_sel == `FAULT_NODE_PSUM_REG),   .bit_idx(fault_bit), .slow_to_rise(fault_val), .value_out(psum_q),   .excited(tdf_excited_node[2]), .selected_raw(tdf_selected_node[2]));
+    tdf_node #(.WIDTH(PSUM_WIDTH))   u_tdf_delta  (.value_in(delta_sa),  .active(tdf_on && tdf_node_sel == `FAULT_NODE_DELTA_REG),  .bit_idx(fault_bit), .slow_to_rise(fault_val), .value_out(delta_q),  .excited(tdf_excited_node[3]), .selected_raw(tdf_selected_node[3]));
+
+    wire [WEIGHT_WIDTH+ACT_WIDTH-1:0] product_sa = inject(weight_q * act_q, fault_en && fault_node == `FAULT_NODE_PRODUCT, fault_bit, fault_val);
+    wire [WEIGHT_WIDTH+ACT_WIDTH-1:0] product;
+    tdf_node #(.WIDTH(WEIGHT_WIDTH+ACT_WIDTH)) u_tdf_product (.value_in(product_sa), .active(tdf_on && tdf_node_sel == `FAULT_NODE_PRODUCT), .bit_idx(fault_bit), .slow_to_rise(fault_val), .value_out(product), .excited(tdf_excited_node[4]), .selected_raw(tdf_selected_node[4]));
+
+    wire [PSUM_WIDTH-1:0] mac_sum_sa = inject(product + psum_in, fault_en && fault_node == `FAULT_NODE_ADDER, fault_bit, fault_val);
+    wire [PSUM_WIDTH-1:0] mac_sum;
+    tdf_node #(.WIDTH(PSUM_WIDTH)) u_tdf_adder (.value_in(mac_sum_sa), .active(tdf_on && tdf_node_sel == `FAULT_NODE_ADDER), .bit_idx(fault_bit), .slow_to_rise(fault_val), .value_out(mac_sum), .excited(tdf_excited_node[5]), .selected_raw(tdf_selected_node[5]));
 
     wire inputs_match = (psum_in == delta_in);
-    wire use_mac_path = (fault_en && fault_node == `FAULT_NODE_COMPARATOR) ? fault_val : inputs_match;
+    wire use_mac_path_sa = (fault_en && fault_node == `FAULT_NODE_COMPARATOR) ? fault_val : inputs_match;
+    wire use_mac_path;
+    tdf_node #(.WIDTH(1)) u_tdf_comparator (.value_in(use_mac_path_sa), .active(tdf_on && tdf_node_sel == `FAULT_NODE_COMPARATOR), .bit_idx(fault_bit), .slow_to_rise(fault_val), .value_out(use_mac_path), .excited(tdf_excited_node[6]), .selected_raw(tdf_selected_node[6]));
 
-    wire [PSUM_WIDTH-1:0] next_value = inject(use_mac_path ? mac_sum : delta_in,
-                                              fault_en && fault_node == `FAULT_NODE_MUX_OUT, fault_bit, fault_val);
+    wire [PSUM_WIDTH-1:0] next_value_sa = inject(use_mac_path ? mac_sum : delta_in,
+                                                 fault_en && fault_node == `FAULT_NODE_MUX_OUT, fault_bit, fault_val);
+    wire [PSUM_WIDTH-1:0] next_value;
+    tdf_node #(.WIDTH(PSUM_WIDTH)) u_tdf_mux (.value_in(next_value_sa), .active(tdf_on && tdf_node_sel == `FAULT_NODE_MUX_OUT), .bit_idx(fault_bit), .slow_to_rise(fault_val), .value_out(next_value), .excited(tdf_excited_node[7]), .selected_raw(tdf_selected_node[7]));
 
     always @(posedge wt_clk) weight_reg <= weight_in;
     always @(posedge main_clk) begin

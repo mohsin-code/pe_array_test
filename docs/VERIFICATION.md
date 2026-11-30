@@ -37,6 +37,16 @@ Golden values (16 MAC + 25 bypass patterns = 41 patterns):
 
 RTL signature and cycle count match the model for every size above.
 
+### Transition-delay testbenches (TDF_INJECT build)
+
+| Testbench | Checks | Result |
+|---|---|---|
+| `tb_tdf_node` | delay model: 15 ns lag in the slow direction only, other bits/direction immediate, short pulse filtered | PASS |
+| `tb_tdf_cell` | single target PE(1,1) and four-phase: interval assertions, capture vs closed form, signature/cycles vs `tdf_model.py`, reproducible, STR/STF adder faults detected with exactly the faulty bit wrong, static-weight control, zeros on non-target paths, random init | PASS |
+| `tb_tdf_campaign` | 242 TDFs at PE(1,1): 242 activated, 242 detected; 0 at 20/40 ns launch-to-capture | PASS |
+
+Full details: [TDF_REPORT.md](TDF_REPORT.md).
+
 ## 3. Stuck-at fault campaign
 
 `tb_fault_campaign`: for 3 PE sites (top-left, centre, bottom-right) every bit of
@@ -78,7 +88,7 @@ are doing real work. Total minimum test: 8 + 25 = 33 patterns.
 
 ## 5. Not verified / not claimed
 
-* Transition-delay faults (not implemented).
+* Transition-delay faults beyond the single 2x2 cell (see [TDF_REPORT.md](TDF_REPORT.md) section 5).
 * Gate-level coverage, and any area/power/timing number (no synthesis run).
 * Faults in PEs other than the 3 sites, and multiple simultaneous faults.
 * Timing-error behaviour of the delta path (zero-delay RTL).

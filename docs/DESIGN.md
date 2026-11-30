@@ -4,8 +4,9 @@ Implements the test architecture of Lee, Lee, Kang, *A Robust Test Architecture
 for Low-Power AI Accelerators* (IEEE TCAD 44(4), 2025), extended with an on-chip
 LFSR pattern source and MISR response compactor. Plain Verilog-2001.
 
-Status: stuck-at test implemented and verified. Transition-delay test is **not**
-implemented (see [Limitations](#limitations)).
+Status: stuck-at test implemented and verified array-wide. Transition-delay
+(launch/capture) test implemented and verified for one 2x2 PE cell only; see
+[TDF_REPORT.md](TDF_REPORT.md).
 
 ## 1. Layout
 
@@ -18,7 +19,10 @@ rtl/
   pe/pe.v                        low-power PE (delta register + comparator + bypass mux)
   array/pe_array.v               ROWS x COLS array, three gated clocks
   controllers/test_controller.v  BIST FSM, pattern source, MISR, signature compare
+  controllers/tdf_controller.v   transition-delay launch/capture FSM for a 2x2 cell
+  verification/tdf_node.v        sim-only transition-delay fault model
   top/pe_array_bist_top.v        array + controller + normal/test muxing
+  top/pe_tdf_cell_top.v          2x2 array + TDF controller
 sim/        tb_<module>.v        self-checking testbenches
 scripts/    run_regression.bat   whole regression from cmd;  questa/build_sim_lib.do
 tests/      bist_model.py        independent Python golden model
@@ -143,9 +147,8 @@ the Q net, so they also corrupt the value shifted onward.
 
 ## 3. Limitations
 
-1. **No transition-delay test.** The paper's launch/capture and 4-phase
-   low-power schedule is not implemented. It would need a two-vector
-   (launch/capture) pattern type and PE-group masking in the controller.
+1. **Transition-delay test covers one 2x2 cell only**, not the array; see
+   [TDF_REPORT.md](TDF_REPORT.md) section 5.
 2. **Fault model is node-level**, not gate-level. Stuck-at on the 8 named nodes of a
    PE, not inside the multiplier/adder netlist. Gate-level coverage needs
    synthesis + ATPG fault simulation (the paper uses Design Compiler + TetraMAX,

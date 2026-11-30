@@ -4,3 +4,5 @@ transcript
 waveforms/*.log
 waveforms/*.vcd
 __pycache__/
+.claude/
+CLAUDE.md
