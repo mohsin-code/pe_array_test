@@ -31,6 +31,7 @@
 `define TDF_S_CAPTURE    4'd8
 `define TDF_S_SHIFT_OUT  4'd9
 `define TDF_S_DONE       4'd10
+`define TDF_S_ZERO_W2    4'd11
 
 // Test controller states
 `define BIST_S_IDLE       4'd0

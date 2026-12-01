@@ -6,3 +6,6 @@ waveforms/*.vcd
 __pycache__/
 .claude/
 CLAUDE.md
+analysis/vivado_tmp/
+.Xil/
+data/

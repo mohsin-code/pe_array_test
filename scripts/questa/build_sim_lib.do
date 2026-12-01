@@ -14,8 +14,8 @@ vlib work
 set rtl [concat \
     [lsort [glob rtl/common/*.v]] rtl/verification/tdf_node.v \
     rtl/pe/pe.v rtl/array/pe_array.v \
-    rtl/controllers/test_controller.v rtl/controllers/tdf_controller.v \
-    rtl/top/pe_array_bist_top.v rtl/top/pe_tdf_cell_top.v]
+    rtl/controllers/test_controller.v rtl/controllers/tdf_controller.v rtl/controllers/tdf_array_controller.v \
+    rtl/top/pe_array_bist_top.v rtl/top/pe_tdf_cell_top.v rtl/top/pe_tdf_array_top.v]
 set tbs [lsort [glob sim/tb_*.v]]
 
 vlog -work work -timescale 1ns/1ps +incdir+rtl/packages {*}$defs {*}$rtl {*}$tbs

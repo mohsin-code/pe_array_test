@@ -1,9 +1,11 @@
-# Transition-Delay Testing: Single-PE Launch/Capture Report
+# Transition-Delay Testing: Launch/Capture Report
 
-Scope: one target PE in a 2x2 group, plus the four-phase target rotation over
-that group. Array-wide integration has **not** been done yet.
-Results are simulation results on an RTL model with an injected delay fault model.
-They are not gate-level or silicon timing results.
+Scope: Sections 1–5 cover the verified single-PE / 2x2 reference (`tdf_controller.v`),
+kept unchanged as a regression reference. Sections 6–8 cover the generalization to
+ROWS x COLS arrays (`tdf_array_controller.v`), its verification, and its area.
+Results are simulation results on an RTL model with an injected delay fault model,
+plus out-of-context FPGA synthesis counts. They are not gate-level, post-layout or
+silicon timing results.
 
 ## 1. What the paper does (Lee et al., TCAD 2025, Section III-B/C, Figs. 9–14)
 
@@ -221,20 +223,236 @@ check (4.2) shows no glitch-only excitation at any capture edge.
 * **Simulator-dependent glitch behaviour.** The real-transition check guards the
   counts in this Questa run; delta-cycle ordering can differ in other simulators.
 
-## 6. Next step (not started) and what must change first
+## 6. Array generalization (ROWS x COLS)
 
-Array-wide: tile 2x2 groups over ROWS x COLS, merge with the stuck-at controller
-behind one top, rerun the campaign for row-0/col-0 targets with their own fault
-lists, and measure toggles on 4x4 or larger. Known issues to fix first (from review):
+Design: [TDF_ARRAY_ARCHITECTURE.md](TDF_ARRAY_ARCHITECTURE.md). The three review issues
+that used to be listed here were fixed as follows:
 
-1. **Launch source is chosen by group row, not array row.** `target_row ? V2 : V1`
-   assumes group row 0 is fed by the controller. Array-wide, only array row 0 is; a
-   group-row-0 target in a lower group has a real upper PE (in the group above) that
-   must hold W = 0 and launch V2. The same applies to columns.
-2. **ZERO_W2 was dropped because of the 2x2.** Captured data shifting down passes
-   through lower groups' targets, which hold W != 0. In type A (and in type B when the
-   shifted delta equals the held psum) those PEs take the MAC path and add W*act. So
-   either zero the weights before SHIFT_OUT, or prove act = 0 in every PE on the path.
-3. **Bus selection** (`idx == target_col` / `target_row`) must become a per-group
-   pattern over the whole array.
-4. Rerun the real-transition (glitch) check on the larger array.
+1. **Launch source by global row/column parity.** Before launch, target rows hold V2 and
+   other rows V1 in target columns; in target rows, target columns hold A1 and others A2.
+   The controller drives V1 on the launch edge only if row 0 is a target, and A2 only if
+   column 0 is a target. Every non-row-0 target is launched by a real upper PE.
+2. **ZERO_W2 restored** (ROWS weight-clock cycles) before every SHIFT_OUT. With W = 0
+   every PE computes `next = up.delta`, so shift-out is faithful.
+3. **Per-lane parity masks** on the flattened buses: one sequence generator per bus kind
+   plus a parity mask per lane, O(ROWS + COLS).
+
+New files: `rtl/controllers/tdf_array_controller.v`, `rtl/top/pe_tdf_array_top.v`,
+`tests/tdf_array_model.py`, `sim/tb_tdf_array.v`, `sim/tb_tdf_array_campaign.v`.
+`pe.v`, `pe_array.v`, the stuck-at BIST and the 2x2 reference are unchanged.
+Cycles per pattern: `5*ROWS + max(ROWS, COLS) + 4` (2x2: 16, against 14 in the reference).
+
+### 6.1 Functional verification (`tb_tdf_array`, 64 patterns x 4 phases)
+
+Per run the testbench checks:
+- every clock interval (FAST only before capture edges)
+- zeros on non-target lanes every cycle
+- every target capture of every phase against the closed form
+- a pre-launch state assertion (weights, activations, psum, delta per the parity rule)
+  and a post-launch V2 check on upper PEs
+- signature, cycles and captures against `tdf_array_model.py`; the rerun is identical
+- slow-to-rise and slow-to-fall adder faults detected with the exact bit wrong
+- a weight-register negative control and one stuck-at fault in the same build
+
+| Size | Signature | Result |
+|---|---|---|
+| 2x2 | `dd5269bb582b` | PASS, equal to the 2x2 reference signature (`+REFERENCE` gate) |
+| 2x4 | `3c3790f77a75` | PASS |
+| 4x2 | `b29b765a40ee` | PASS |
+| 4x4 | `df692e3e437a` | PASS, 7168 cycles, 1024 target captures |
+| 3x5 | `f4071a333e06` | PASS |
+| 5x3 | `75c3d2f5fb88` | PASS |
+| 2x8 | `75a5ff887b23` | PASS |
+| 8x2 | `eca52b378fce` | PASS |
+| 8x8 | `2a7d870a89dd` | PASS, 13312 cycles, 4096 target captures |
+
+All sizes matched the model on the first RTL run. Random power-up init passes on 4x4,
+3x5 (regression) and 8x8 (log run 23).
+
+**Register toggle ratio** during the test (masked `LOW_POWER_MASK=1` vs unmasked
+baseline `LOW_POWER_MASK=0`): 4x4 5.06 % vs 10.05 %, 8x8 4.65 % vs 9.27 %,
+3x5 5.59 % vs 11.08 %. This is a register-toggle count in RTL simulation, not a power
+estimate.
+
+### 6.2 Fault campaigns (`tb_tdf_array_campaign`, all four phases, 64 patterns)
+
+Same definitions as 4.2. Sites per size: corner (0,0), row-0 (0,1), interior (1,1),
+last row/column (R-1,C-1), last row (R-1,0).
+
+| Size | Site | Injected | Activated | Detected | Undetected | glitch-seen |
+|---|---|---|---|---|---|---|
+| 4x4 | (0,0) | 242 | 242 | 242 | 0 | 62 |
+| 4x4 | (0,1) | 242 | 242 | 242 | 0 | 71 |
+| 4x4 | (1,1) | 338 | 338 | 338 | 0 | 0 |
+| 4x4 | (3,3) | 242 | 242 | 242 | 0 | 0 |
+| 4x4 | (3,0) | 242 | 242 | 242 | 0 | 0 |
+| 3x5 | (0,0) | 242 | 242 | 242 | 0 | 62 |
+| 3x5 | (0,1) | 242 | 242 | 242 | 0 | 71 |
+| 3x5 | (1,1) | 338 | 338 | 338 | 0 | 0 |
+| 3x5 | (2,4) | 242 | 242 | 242 | 0 | 0 |
+| 3x5 | (2,0) | 242 | 242 | 242 | 0 | 0 |
+
+Classes: target activation (16), multiplier (32), adder (48), comparator (2), mux (48);
+upper psum/delta Q (48 + 48) where r > 0; own psum/delta Q (48 + 48) where r < R-1.
+Interior sites have both, hence 338. The weight negative control was 16 injected,
+0 activated, 0 detected at every site. **Timing control** (launch-to-capture 20 ns
+> 15 ns delay), 4x4 (1,1): 0 / 338 activated, 0 detected, both for the target phase only
+(`run_tdf_campaigns.bat`, regression) and for all four phases (log run 32, matching the
+positive run). Evidence: `waveforms/tdf_array_campaign.log` (generated by the committed
+`scripts/run_tdf_campaigns.bat`, all 10 sites with per-class lines) and
+`waveforms/tdf_array_control_allphases.log`.
+
+**glitch-seen** counts fault runs in which at least one capture edge saw the fault
+effect without a real slow transition. It is non-zero only at row-0 sites, only for
+the adder and mux classes. The bit sampling itself is not racy: the raw bit is read
+before each edge, after a stable interval of at least 10 ns. The mechanism (from the
+independent review) is a **zero-width hazard at the launch edge**:
+- At row 0 the target's psum_in comes from the controller: state register, state
+  decode, the combinational bus logic, the lane mask. The product comes from act_reg
+  through the multiplier. These are different numbers of delta cycles deep, so the
+  adder output briefly holds a mix of old and new operands.
+- `tdf_node`'s asymmetric delay (`#(15,0)` / `#(0,15)`) passes the fast edge at once
+  and delays the slow one, so a zero-width pulse in the slow direction becomes a 15 ns
+  excitation that is still present at the capture edge 10 ns later.
+
+At interior rows both adder operands come from PE registers, and there are no hazards.
+
+Is 242/242 at row-0 sites trustworthy? Every adder and mux fault there was activated
+by a real transition in a type-A pattern (in A = 48). In type A, the capture register
+takes the faulty value, the MAC path is selected, psum and delta both carry the
+error, and shift-out with W = 0 is faithful. So a real type-A activation is enough
+for detection, apart from MISR aliasing. This is an **argument, not a measurement**:
+the detected-without-activation check (0 occurrences) is per fault run over all
+patterns, not per capture. It cannot show which capture caused the signature
+difference. Per-capture attribution (compare each target capture with the closed form,
+and count wrong captures without a real transition separately) is not implemented.
+
+This is an artefact of the zero-delay RTL plus the fault model, not an RTL bug. But it
+points to a real silicon risk: the row-0 launch goes through combinational state
+decode. LAUNCH (`4'd7`) to CAPTURE (`4'd8`) flips all four state bits, and the decoded
+value fans out across the array width (Section 8).
+
+### 6.3 Masking finding
+
+With only the target phase run (4x4 site (1,1)), detection was **290 / 338**:
+all 48 own-psum-Q faults were activated but none was detected.
+
+Cause: the own psum Q output of a target is observed only through the PE below,
+which is a non-target with W = 0 in that phase. With W = 0 the PE below computes
+`0*act + psum_in` on the MAC path and `delta_in` on the bypass path. After a type-A
+launch psum_in == delta_in, so both paths give the same value and a late psum bit
+cannot change the PE below's capture. In type B psum is held, so there is no transition.
+
+These faults are detected in the phase where the PE below is the target: there it is
+an "upper psum Q" fault, observed through a W != 0 MAC. With all four phases run,
+338 / 338.
+
+Implications:
+- **Per-phase coverage is not additive by PE.** A PE's full fault list needs its own
+  phase and the phase of the PE below. Dropping or reordering phases (e.g. to save test
+  time) would lose own-psum-Q faults.
+- **The last row has no PE below.** Own psum/delta Q of last-row PEs feed only the
+  MISR through shift-out, not an at-speed path, so they are outside this fault list
+  (the (R-1, *) sites above list upper Q, not own Q).
+- A campaign that runs only the target phase understates coverage; the 290 figure is
+  a per-phase number, not a PE number.
+
+## 7. Area and complexity
+
+Out-of-context synthesis, Vivado, Artix-7 xc7a100tcsg324-1, default synthesis settings,
+one Vivado process per design (`scripts/vivado/run_area.sh`, output `analysis/area.txt`).
+14 configurations: the 11 originally planned plus 3 no-fault PE/array runs added after
+review. DSP = 0 is read from the utilization table (the multiplier maps to LUTs); the
+script now stops with an error if the DSP row is missing instead of defaulting to 0.
+
+`pe.v` and `pe_array.v` contain the stuck-at `inject()` muxes and the row/column fault
+decode. These are simulation-only but are not under an `ifdef`. With the `fault_*` pins as
+live top-level ports they cannot be removed in synthesis. The **no-fault** rows synthesize
+through `scripts/vivado/area_wrappers.v`, which ties `fault_*` to 0 as in silicon. They are
+the correct denominator for overhead.
+
+| Design | LUT | FF | DSP |
+|---|---|---|---|
+| one PE, no-fault | 106 | 64 | 0 |
+| `pe_array` 4x4, no-fault | 1700 | 1027 | 0 |
+| `pe_array` 8x8, no-fault | 6788 | 4099 | 0 |
+| one PE, fault ports live | 251 | 64 | 0 |
+| `pe_array` 4x4, fault ports live | 3628 | 1027 | 0 |
+| `pe_array` 8x8, fault ports live | 16677 | 4099 | 0 |
+| stuck-at `test_controller` 4x4 | 291 | 247 | 0 |
+| stuck-at `test_controller` 8x8 | 340 | 247 | 0 |
+| `tdf_controller` 2x2 reference | 396 | 279 | 0 |
+| `tdf_array_controller` 2x2 | 491 | 279 | 0 |
+| `tdf_array_controller` 4x4 | 444 | 279 | 0 |
+| `tdf_array_controller` 8x8 | 494 | 279 | 0 |
+| `tdf_array_controller` 16x16 | 586 | 279 | 0 |
+| `tdf_array_controller` 32x24 | 636 | 279 | 0 |
+
+Controller overhead relative to the **no-fault** array:
+
+| Size | Ratio | TDF controller | Stuck-at controller | Both |
+|---|---|---|---|---|
+| 4x4 | LUT | 444 / 1700 = 26.1 % | 291 / 1700 = 17.1 % | 735 / 1700 = 43.2 % |
+| 4x4 | FF | 279 / 1027 = 27.2 % | 247 / 1027 = 24.1 % | 526 / 1027 = 51.2 % |
+| 8x8 | LUT | 494 / 6788 = 7.3 % | 340 / 6788 = 5.0 % | 834 / 6788 = 12.3 % |
+| 8x8 | FF | 279 / 4099 = 6.8 % | 247 / 4099 = 6.0 % | 526 / 4099 = 12.8 % |
+
+Against the fault-ports-live array (the first version of this table) the LUT ratios were
+about half as large (TDF 12.2 % at 4x4, 3.0 % at 8x8). Those figures were wrong and
+are withdrawn. The stuck-at injection logic costs about 145 LUT per PE (251 - 106),
+which is 58 % of the PE LUTs when left live.
+
+The FF ratios do not change, since the injection logic is combinational. The controllers
+are a large fraction of a 4x4 array and a small one from 8x8 upward. With a fixed FF count
+and LUTs growing O(ROWS + COLS), the ratio falls roughly as 1 / (ROWS x COLS).
+
+- **PE overhead: zero.** The TDF test adds no PE logic. The one psum clock gate per array
+  already exists for the stuck-at BIST.
+- **FF constant (279)** from 2x2 to 32x24: FSM, counters, pattern registers, LFSR and MISR
+  do not depend on array size.
+- **LUT grows slowly** (444 to 636 from 4x4 to 32x24) from the per-lane bus muxes and the
+  MISR fold, O(ROWS + COLS) as predicted. At the same size (2x2), generalizing costs
+  491 - 396 = +95 LUT (+24 %) over the reference; FF are equal. The 2x2 instance (491)
+  is larger than 4x4 (444); this was not investigated.
+- The "both" column assumes the two controllers stay separate. The LFSR, MISR and fold
+  could be shared, but no merged controller was built or measured.
+- **Test time:** `4 phases x patterns x (5*ROWS + max(ROWS, COLS) + 4)` slow cycles plus
+  one fast interval per pattern; 4x4: 7168 cycles, 8x8: 13312 cycles at 64 patterns.
+  Deferred, not done: skip ZERO_W after the first pattern, shorten SHIFT_D.
+
+**What these numbers are and are not.** They are LUT/FF counts from out-of-context
+FPGA synthesis, used only as a relative yardstick between designs. They are not:
+- post-place-and-route results (no placement, routing, timing closure or I/O)
+- ASIC cell area (no standard-cell library, no gate-equivalent conversion)
+- timing results: no fmax or path delay was reported or checked, so nothing here says
+  the 10 ns at-speed period is achievable
+- power: the latch-based ICG clock gates map to FPGA LUT/FF logic, not real gated clocks
+
+The `tdf_node` delay model is a plain wire without `TDF_INJECT`, so it adds nothing in any
+row. The stuck-at injection logic is included in the "fault ports live" rows only.
+
+## 8. Remaining limitations (array)
+
+Section 5 still applies. In addition:
+- **Campaigns sample sites.** 5 sites on 4x4 and on 3x5, not every PE, and not 8x8.
+  No column-0 site above the last row ((1,0)) and no last-column interior site ((1,C-1)).
+- **Row-0 detection rests on an argument** (6.2): glitch attribution is per fault run,
+  not per capture.
+- **Row-0 launch path in silicon** goes through combinational state decode (all four
+  state bits flip from LAUNCH to CAPTURE) and a COLS-wide fanout. The ICG enables for
+  the capture edge are also decoded from state and lie on the at-speed path. Neither
+  is analysed. Follow-up (not done): register the four bus values, decoded one cycle
+  ahead, so row-0 launches come from a register like the PE-to-PE launches.
+- **No parameter guards.** FIRST_PHASE + NUM_PHASES must be <= 4 (`phase` is 2 bits;
+  otherwise the run never ends); NUM_PATTERNS >= 2 for any type-B pattern (the
+  comparator 1->0 case); the pattern counter is 16 bits.
+- **ROWS = 1 or COLS = 1** checked in the Python model only, not in RTL simulation.
+- **Last-row own psum/delta Q** are not on an at-speed path (6.3).
+- **Row-0 and column-0 targets** are launched by zero-delay controller outputs, not by
+  a PE-to-PE path.
+- **MISR fold** rotates column c by `11*c mod 48`; at COLS >= 25 column 24 swaps the psum
+  and delta halves and can cancel in type A. Area was measured up to 32x24, simulation
+  up to 8x8.
+- **No merged top** with the stuck-at controller, and no synthesizable at-speed clock
+  controller.
+- The golden model matching the RTL shows functional consistency only, not timing.
