@@ -5,8 +5,8 @@ for Low-Power AI Accelerators* (IEEE TCAD 44(4), 2025), extended with an on-chip
 LFSR pattern source and MISR response compactor. Plain Verilog-2001.
 
 Status: stuck-at test implemented and verified array-wide. Transition-delay
-(launch/capture) test implemented and verified for one 2x2 PE cell only; see
-[TDF_REPORT.md](TDF_REPORT.md).
+(launch/capture) test implemented and verified for ROWS x COLS arrays in simulation; see
+[TDF_REPORT.md](TDF_REPORT.md) and [TDF_ARRAY_ARCHITECTURE.md](TDF_ARRAY_ARCHITECTURE.md).
 
 ## 1. Layout
 
@@ -19,10 +19,13 @@ rtl/
   pe/pe.v                        low-power PE (delta register + comparator + bypass mux)
   array/pe_array.v               ROWS x COLS array, three gated clocks
   controllers/test_controller.v  BIST FSM, pattern source, MISR, signature compare
-  controllers/tdf_controller.v   transition-delay launch/capture FSM for a 2x2 cell
+  controllers/tdf_controller.v   transition-delay launch/capture FSM for a 2x2 cell (regression reference)
+  controllers/tdf_array_controller.v  the same test for ROWS x COLS: four phases by global parity,
+                                 output stage, last-row observation, parameter checks
   verification/tdf_node.v        sim-only transition-delay fault model
   top/pe_array_bist_top.v        array + controller + normal/test muxing
   top/pe_tdf_cell_top.v          2x2 array + TDF controller
+  top/pe_tdf_array_top.v         ROWS x COLS array + TDF array controller
 sim/        tb_<module>.v        self-checking testbenches
 scripts/    run_regression.bat   whole regression from cmd;  questa/build_sim_lib.do
 tests/      bist_model.py        independent Python golden model
@@ -115,8 +118,8 @@ overlaps them; it is a test-time optimisation left out here).
 * **MISR**: 48-bit Galois, x^48+x^47+x^21+x^20+1. Input per cycle is the
   bottom-row `{psum, delta}` of each column, rotated left by `11*col` bits and
   XOR-folded across columns. The rotation stops identical columns from
-  cancelling (a plain XOR of 4 equal columns is 0, which would hide a design
-  that is broken the same way everywhere).
+  cancelling at small column counts (a plain XOR of 4 equal columns is 0); it
+  does not at 48 or more columns, where rotations repeat (limitation 4).
 * **Pass criterion**: final signature == `golden_signature` input. The golden value
   comes from the fault-free model (`tests/bist_model.py`) and is constant for a
   given `(ROWS, COLS, NUM_MAC_PATTERNS)`.
@@ -147,17 +150,21 @@ the Q net, so they also corrupt the value shifted onward.
 
 ## 3. Limitations
 
-1. **Transition-delay test covers one 2x2 cell only**, not the array; see
-   [TDF_REPORT.md](TDF_REPORT.md) section 5.
+1. **Transition-delay test limits**: simulation with a gross-delay fault model, node-level
+   faults, sampled campaign sites, no placed timing; see [TDF_REPORT.md](TDF_REPORT.md)
+   sections 5 and 11.
 2. **Fault model is node-level**, not gate-level. Stuck-at on the 8 named nodes of a
    PE, not inside the multiplier/adder netlist. Gate-level coverage needs
    synthesis + ATPG fault simulation (the paper uses Design Compiler + TetraMAX,
    SAED 32/28nm). Not done.
 3. **Three PE sites** per run (top-left, centre, bottom-right). All PEs run the same
    data, so this is representative, but it is not exhaustive.
-4. **MISR aliasing** is about 2^-48 per random error; columns with identical errors
-   in the same cycle can still cancel under rotation for special data.
+4. **MISR aliasing** is about 2^-48 per random error. The column fold never cancels an error
+   confined to one column, but identical errors in several columns of one cycle can cancel;
+   a stuck-at on a first-column activation register does exactly that, and at 48 and 96
+   columns it escapes (measured). Both controllers therefore reject COLS > 24 unless
+   `ALLOW_WIDE_COLS=1`; see [TDF_REPORT.md](TDF_REPORT.md) section 10.
 5. **Timing errors not modelled** (see 2.1). The delta path is functionally
    exercised only.
-6. **Area/power not measured.** Overhead claim (one clock gate for the array, plus
-   the LFSR/MISR/FSM in the controller) is by construction, not from synthesis.
+6. **Power not measured; area only estimated.** Controller area is a Vivado
+   out-of-context FPGA estimate (`analysis/area.txt`), not ASIC or placed area.

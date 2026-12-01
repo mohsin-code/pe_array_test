@@ -1,0 +1,27 @@
+=== tdf_array_controller 4x4 REGISTER_OUTPUTS=1 ===
+psum_delta_bus   logic levels 1   data path 2.318   ns  from phase_q_reg[0]/C
+act_bus          logic levels 1   data path 2.270   ns  from phase_q_reg[1]/C
+weight_bus       logic levels 1   data path 2.318   ns  from phase_q_reg[0]/C
+clock_enables    logic levels 0   data path 1.451   ns  from main_en_q_reg/C
+fast_request     logic levels 0   data path 1.451   ns  from fast_request_q_reg/C
+reg_to_reg       logic levels 7   data path 5.670   ns  from state_reg[1]/C to row_act_q_reg[0]/R
+state register cells: 6 (4 = binary kept; more = re-encoded)
+=== tdf_array_controller 4x4 REGISTER_OUTPUTS=0 ===
+psum_delta_bus   logic levels 7   data path 6.082   ns  from state_reg[0]/C
+act_bus          logic levels 7   data path 6.055   ns  from state_reg[0]/C
+weight_bus       logic levels 5   data path 4.723   ns  from state_reg[3]/C
+clock_enables    logic levels 1   data path 2.692   ns  from pattern_index_reg[0]/C
+fast_request     logic levels 1   data path 2.580   ns  from state_reg[2]/C
+reg_to_reg       logic levels 6   data path 4.721   ns  from state_reg[0]/C to pat_act1_reg[0]/CE
+state register cells: 6 (4 = binary kept; more = re-encoded)
+=== tdf_array_controller 32x24 REGISTER_OUTPUTS=1 ===
+psum_delta_bus   logic levels 1   data path 2.318   ns  from phase_q_reg[0]/C
+act_bus          logic levels 1   data path 2.270   ns  from phase_q_reg[1]/C
+weight_bus       logic levels 1   data path 2.318   ns  from phase_q_reg[0]/C
+clock_enables    logic levels 0   data path 1.451   ns  from main_en_q_reg/C
+fast_request     logic levels 0   data path 1.451   ns  from fast_request_q_reg/C
+reg_to_reg       logic levels 7   data path 5.636   ns  from state_reg[0]/C to row_act_q_reg[0]/R
+state register cells: 6 (4 = binary kept; more = re-encoded)
+=== pe_nofault ===
+upstream_ports       logic levels 8   data path 3.176   ns  psum_in[1] -> u_pe/delta_reg_reg[23]/D
+product_from_act_reg logic levels 11  data path 8.340   ns  u_pe/act_reg_reg[4]/C -> u_pe/delta_reg_reg[23]/D

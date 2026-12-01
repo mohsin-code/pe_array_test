@@ -1,0 +1,44 @@
+single-column errors: never cancelled (rotation is a bijection) at any column count
+common-mode errors, kernel dimension / smallest cancelling word weight found (<= 3 free bits; '-' = none found)
+
+subspace general  (48-dim)
+ COLS |   TDF targets |   all columns |  suffix c..C-1
+    4 |       2 /   - |       3 /   - |        3 /   -
+    8 |       6 /   - |       7 /   - |        7 /   -
+   16 |      14 /   - |      15 /   - |       15 /   -
+   24 |      22 /   - |      23 /   - |       23 /   -
+   25 |      22 /   - |       0 /   - |       23 /   -
+   32 |      16 /   3 |      16 /   3 |       23 /   3
+   48 |      46 /   2 |      47 /   2 |       47 /   2
+   49 |      46 /   2 |       0 /   - |       47 /   2
+   50 |       0 /   - |       1 /   - |       47 /   2
+   96 |      48 /   1 |      48 /   1 |       48 /   1
+
+subspace A  (24-dim)
+ COLS |   TDF targets |   all columns |  suffix c..C-1
+    4 |       2 /   - |       3 /   - |        3 /   -
+    8 |       6 /   - |       7 /   - |        7 /   -
+   16 |       8 /   6 |       8 /   6 |       11 /   6
+   24 |      22 /   4 |      23 /   4 |       23 /   4
+   25 |      22 /   4 |       0 /   - |       23 /   4
+   32 |       8 /   6 |       8 /   6 |       23 /   4
+   48 |      24 /   2 |      24 /   2 |       24 /   2
+   49 |      24 /   2 |       0 /   - |       24 /   2
+   50 |       0 /   - |       1 /   - |       24 /   2
+   96 |      24 /   2 |      24 /   2 |       24 /   2
+
+subspace B  (24-dim)
+ COLS |   TDF targets |   all columns |  suffix c..C-1
+    4 |       0 /   - |       0 /   - |        0 /   -
+    8 |       0 /   - |       0 /   - |        0 /   -
+   16 |       0 /   - |       0 /   - |        0 /   -
+   24 |       0 /   - |       0 /   - |        0 /   -
+   25 |       0 /   - |       0 /   - |        0 /   -
+   32 |       0 /   - |       0 /   - |        0 /   -
+   48 |      22 /   2 |      23 /   2 |       23 /   2
+   49 |      22 /   2 |       0 /   - |       23 /   2
+   50 |       0 /   - |       0 /   - |       23 /   2
+   96 |      24 /   1 |      24 /   1 |       24 /   1
+
+rotation amounts repeat every 48 columns (11 is coprime to 48); a column set in which every rotation
+occurs an even number of times (e.g. all of 96 columns) cancels EVERY identical error.

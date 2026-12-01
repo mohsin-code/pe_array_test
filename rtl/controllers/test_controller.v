@@ -33,7 +33,8 @@ module test_controller #(
     parameter ACT_WIDTH         = 8,
     parameter PSUM_WIDTH        = 24,
     parameter NUM_MAC_PATTERNS  = 16,
-    parameter COLUMN_ROTATE_STEP = 11
+    parameter COLUMN_ROTATE_STEP = 11,
+    parameter ALLOW_WIDE_COLS   = 0     // 1: skip the COLS <= 24 fold check (measured to miss faults at 48 columns)
 )(
     input clk,
     input rst_n,
@@ -62,6 +63,31 @@ module test_controller #(
     localparam TOTAL_PATTERNS = NUM_MAC_PATTERNS + PSUM_WIDTH + 1;
     localparam MISR_WIDTH     = 2 * PSUM_WIDTH;
     localparam SHIFT_LEN_MAX  = (ROWS > COLS) ? ROWS : COLS;
+
+    // ---------------- parameter check ----------------
+    // An illegal configuration instantiates a module that does not exist, so elaboration stops
+    // before time 0 and the error message names the failed check.
+    // Columns whose fold rotations are equal modulo PSUM_WIDTH let identical errors cancel in the MISR.
+    // A stuck-at on a first-column activation register corrupts every column to its right with the same
+    // error: measured, 16 such faults escape at 48 columns (docs/TDF_REPORT.md, section 8).
+    function fold_rotations_distinct;
+        input integer num_cols;
+        integer first_col, second_col;
+        begin
+            fold_rotations_distinct = (num_cols <= PSUM_WIDTH);
+            for (first_col = 0; first_col < num_cols && fold_rotations_distinct; first_col = first_col + 1)
+                for (second_col = first_col + 1; second_col < num_cols; second_col = second_col + 1)
+                    if ((first_col * COLUMN_ROTATE_STEP) % PSUM_WIDTH == (second_col * COLUMN_ROTATE_STEP) % PSUM_WIDTH)
+                        fold_rotations_distinct = 0;
+        end
+    endfunction
+
+    generate
+        if (ALLOW_WIDE_COLS != 0 && ALLOW_WIDE_COLS != 1)
+                                                  bist_config_error_allow_wide_cols_must_be_0_or_1 u_check_wide();
+        if (!ALLOW_WIDE_COLS && !fold_rotations_distinct(COLS))
+                                                  bist_config_error_cols_too_many_for_misr_fold_rotation u_check_fold();
+    endgenerate
 
     reg [3:0]  state;
     reg [15:0] cycle_in_state;

@@ -3,8 +3,11 @@
 // (unchanged) driven by the generalized launch/capture controller.
 //
 // The array clock `clk` must come from a clock controller that makes the
-// interval ending at the capture edge FAST when fast_clock_request is high and
-// slow otherwise (modelled in the testbench).
+// interval ending at the capture edge FAST and every other interval slow. The
+// controller raises fast_clock_request one interval BEFORE the fast interval,
+// so the clock controller sees it ahead of the launch edge (modelled in the
+// testbench: the request seen before a rising edge picks the interval that
+// edge starts).
 module pe_tdf_array_top #(
     parameter ROWS         = 4,
     parameter COLS         = 4,
@@ -14,7 +17,10 @@ module pe_tdf_array_top #(
     parameter NUM_PATTERNS = 64,
     parameter NUM_PHASES   = 4,
     parameter FIRST_PHASE  = 0,
-    parameter LOW_POWER_MASK = 1
+    parameter LOW_POWER_MASK = 1,
+    parameter REGISTER_OUTPUTS = 1,
+    parameter OBSERVE_LAST_ROW = 1,
+    parameter ALLOW_WIDE_COLS = 0
 )(
     input clk,
     input rst_n,
@@ -48,7 +54,7 @@ module pe_tdf_array_top #(
         .ROWS(ROWS), .COLS(COLS),
         .WEIGHT_WIDTH(WEIGHT_WIDTH), .ACT_WIDTH(ACT_WIDTH), .PSUM_WIDTH(PSUM_WIDTH),
         .NUM_PATTERNS(NUM_PATTERNS), .NUM_PHASES(NUM_PHASES), .FIRST_PHASE(FIRST_PHASE),
-        .LOW_POWER_MASK(LOW_POWER_MASK)
+        .LOW_POWER_MASK(LOW_POWER_MASK), .REGISTER_OUTPUTS(REGISTER_OUTPUTS), .OBSERVE_LAST_ROW(OBSERVE_LAST_ROW), .ALLOW_WIDE_COLS(ALLOW_WIDE_COLS)
     ) u_tdf_controller (
         .clk(clk), .rst_n(rst_n), .start(tdf_start),
         .busy(tdf_busy), .done(tdf_done), .pass(tdf_pass),

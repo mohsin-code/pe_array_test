@@ -7,9 +7,13 @@ and the only DFT control added to the array is one psum clock gate. An on-chip L
 generates the patterns and a MISR compacts the responses into a signature.
 
 **Status:** stuck-at test implemented and verified. 41 patterns (802 cycles on 4x4)
-detect 774/774 injected stuck-at faults. Transition-delay (launch/capture) test
-verified on a single 2x2 cell: 242/242 injected delay faults at the target PE
-detected with 64 patterns, 0 when the capture is not at speed. Not yet array-wide.
+detect 774/774 injected stuck-at faults. The transition-delay (launch/capture) test
+works for ROWS x COLS arrays (checked from 1x3 to 8x8 against an independent model, and at
+2x26 / 2x50). In fault campaigns on 4x4 and 3x5 arrays every injected delay fault is activated
+and detected with 64 patterns per phase (excluding the 16 weight-register faults per site, which are
+injected as a negative control and never activated), and none is detected when the capture is not at
+speed. These are simulation results with an injected gross-delay model, not gate-level or
+silicon timing results; limits are in [docs/TDF_REPORT.md](docs/TDF_REPORT.md).
 
 ## Layout
 
@@ -45,4 +49,5 @@ every testbench. Every result line should read `PASS`.
 - [docs/VERIFICATION.md](docs/VERIFICATION.md): testbenches, results, fault coverage
 - [docs/SIMULATION.md](docs/SIMULATION.md): individual commands and options
 - [docs/TDF_REPORT.md](docs/TDF_REPORT.md): transition-delay launch/capture report
+- [docs/TDF_ARRAY_ARCHITECTURE.md](docs/TDF_ARRAY_ARCHITECTURE.md): how the test generalizes to ROWS x COLS
 - [docs/VERIFICATION_LOG.md](docs/VERIFICATION_LOG.md): every verification run

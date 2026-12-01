@@ -44,6 +44,12 @@ RTL signature and cycle count match the model for every size above.
 | `tb_tdf_node` | delay model: 15 ns lag in the slow direction only, other bits/direction immediate, short pulse filtered | PASS |
 | `tb_tdf_cell` | single target PE(1,1) and four-phase: interval assertions, capture vs closed form, signature/cycles vs `tdf_model.py`, reproducible, STR/STF adder faults detected with exactly the faulty bit wrong, static-weight control, zeros on non-target paths, random init | PASS |
 | `tb_tdf_campaign` | 242 TDFs at PE(1,1): 242 activated, 242 detected; 0 at 20/40 ns launch-to-capture | PASS |
+| `tb_tdf_array` | 1x3, 3x1, 2x2 (= 2x2 reference signature with `OBSERVE_LAST_ROW=0`), 2x4, 4x2, 4x4, 3x5, 5x3, 2x8, 8x2, 8x8, and 2x26 / 2x50 with `ALLOW_WIDE_COLS=1` (default mode only), both `REGISTER_OUTPUTS` modes at 2x2, 4x4, 3x5, 8x8 in the regression (nine sizes plus 1x3/3x1 in log run 43): intervals, non-target lanes zero, every target capture vs closed form, pre/post-launch state, signature/cycles vs `tdf_array_model.py` (default goldens `_O1`; the earlier goldens are kept and run with `OBSERVE_LAST_ROW=0`), STR/STF detection, weight control, stuck-at sanity, toggle ratio, random init (4x4, 3x5) | PASS |
+| `tb_tdf_launch_lockstep` | the output stage (`REGISTER_OUTPUTS=1`) against the combinational controller: every array-facing output, `busy`, `done`, the clock request, delayed state and MISR signature equal the baseline one cycle earlier on every cycle of two back-to-back runs; 12 configurations incl. 1x3, 3x1, no mask, one phase, `OBSERVE_LAST_ROW=0` | PASS |
+| `tb_tdf_array_campaign` | all four phases, 4x4 and 3x5 sites (0,0) (0,1) (1,1) (R-1,C-1) (R-1,0): 242/242 at row-0 sites, 338/338 at interior and last-row sites (the last row's 96 output faults are observed by the capture-edge sample); 2x26 site (1,13): 338/338; 0 glitch captures at every site; controls: 0/338 at 20 ns, last-row sample off leaves exactly 96 undetected. Per-capture attribution against a fault-free trace (real/glitch/none, faulty value captured, MISR input changed), shadow MISR on real captures only; `+RECORD=<csv>` | PASS |
+| `scripts\run_param_checks.bat` | 29 illegal configurations (phase range, FIRST_PHASE, NUM_PHASES, dimensions, NUM_PATTERNS, MISR width, LFSR fields, LOW_POWER_MASK, REGISTER_OUTPUTS, OBSERVE_LAST_ROW, ALLOW_WIDE_COLS, COLS > 24 in the TDF and stuck-at controllers) stop at elaboration with the named check; 14 legal ones load (including 96 columns with `ALLOW_WIDE_COLS=1`) | PASS |
+| `tests/fold_masking.py` | analysis only: which identical-column errors the MISR fold cancels, by column count (`analysis/fold_masking.txt`) | — |
+| stuck-at campaign at wide arrays (`analysis/stuckat_wide_columns.log`, not in the regression) | ROWS=2, site (0,0), COLS 24 / 26 / 32 / 50: 258/258; COLS 48 and 96: 242/258, the 16 activation-register faults escape | measured limit |
 
 Full details: [TDF_REPORT.md](TDF_REPORT.md).
 
@@ -88,9 +94,9 @@ are doing real work. Total minimum test: 8 + 25 = 33 patterns.
 
 ## 5. Not verified / not claimed
 
-* Transition-delay faults beyond the single 2x2 cell (see [TDF_REPORT.md](TDF_REPORT.md) section 5).
-* Gate-level coverage, and any area/power/timing number (no synthesis run).
+* Transition-delay faults at sites other than those sampled in the array campaigns (4x4 and 3x5: five sites each; 2x26: one; no 8x8, no 1xN/Nx1 campaign), and multi-fault or small-delay behaviour (see [TDF_REPORT.md](TDF_REPORT.md) sections 5 and 11).
+* Gate-level coverage, power, and placed/post-layout timing. Area and logic depth are Vivado out-of-context estimates only (`analysis/area.txt`, `analysis/launch_timing.txt`).
 * Faults in PEs other than the 3 sites, and multiple simultaneous faults.
 * Timing-error behaviour of the delta path (zero-delay RTL).
-* Arrays larger than 8x8, and data widths other than 8/8/24 (the parameters exist;
+* Arrays larger than 8x8 beyond the 2x26 / 2x50 functional runs and the 2x26 campaign (32x24 only synthesized), and data widths other than 8/8/24 (the parameters exist;
   only the 8/8/24 widths were run).

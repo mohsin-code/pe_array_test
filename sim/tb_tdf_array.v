@@ -33,7 +33,10 @@ module tb_tdf_array #(
     parameter ADDER_FAULT_BIT = 0,
     parameter FAULT_ROW      = (ROWS > 1) ? 1 : 0,
     parameter FAULT_COL      = (COLS > 1) ? 1 : 0,
-    parameter LOW_POWER_MASK = 1
+    parameter LOW_POWER_MASK = 1,
+    parameter REGISTER_OUTPUTS = 1,
+    parameter OBSERVE_LAST_ROW = 1,
+    parameter ALLOW_WIDE_COLS = 0
 );
     localparam PSUM_WIDTH = 24, SIG_WIDTH = 2*PSUM_WIDTH;
     localparam [3:0] TDF_ADDER  = `FAULT_NODE_TDF_BASE + `FAULT_NODE_ADDER;
@@ -55,7 +58,8 @@ module tb_tdf_array #(
     wire [COLS*PSUM_WIDTH-1:0] psum_out, delta_out;
 
     pe_tdf_array_top #(.ROWS(ROWS), .COLS(COLS), .NUM_PATTERNS(NUM_PATTERNS),
-                       .NUM_PHASES(NUM_PHASES), .FIRST_PHASE(FIRST_PHASE), .LOW_POWER_MASK(LOW_POWER_MASK)) dut (
+                       .NUM_PHASES(NUM_PHASES), .FIRST_PHASE(FIRST_PHASE), .LOW_POWER_MASK(LOW_POWER_MASK),
+                       .REGISTER_OUTPUTS(REGISTER_OUTPUTS), .OBSERVE_LAST_ROW(OBSERVE_LAST_ROW), .ALLOW_WIDE_COLS(ALLOW_WIDE_COLS)) dut (
         .clk(clk), .rst_n(rst_n),
         .tdf_start(tdf_start), .tdf_busy(tdf_busy), .tdf_done(tdf_done), .tdf_pass(tdf_pass),
         .tdf_signature(tdf_signature), .tdf_golden_signature(golden), .tdf_cycle_count(tdf_cycle_count),
@@ -65,10 +69,14 @@ module tb_tdf_array #(
         .fault_node(fault_node), .fault_bit(fault_bit), .fault_val(fault_val)
     );
 
+    // The controller raises fast_clock_request one interval before the fast interval, so the
+    // request seen just before a rising edge picks the length of the interval that edge starts.
+    reg fast_next = 1'b0;
     always begin
+        fast_next = fast_clock_request;
         clk = 1'b1;
         #1;
-        if (fast_clock_request) begin #(FAST_PERIOD_NS/2 - 1); clk = 1'b0; #(FAST_PERIOD_NS/2); end
+        if (fast_next) begin #(FAST_PERIOD_NS/2 - 1); clk = 1'b0; #(FAST_PERIOD_NS/2); end
         else                    begin #(SLOW_PERIOD_NS/2 - 1); clk = 1'b0; #(SLOW_PERIOD_NS/2); end
     end
 
@@ -95,8 +103,8 @@ module tb_tdf_array #(
     reg       type_a_at_edge;
     reg [PSUM_WIDTH-1:0] want_psum, want_delta;
     always @(posedge clk) begin
-        state_at_edge  = `CTRL.state;
-        phase_at_edge  = `CTRL.phase;
+        state_at_edge  = `CTRL.array_state;
+        phase_at_edge  = `CTRL.array_phase;
         type_a_at_edge = `CTRL.is_type_a;
         want_psum  = type_a_at_edge ? (`CTRL.pat_weight * `CTRL.pat_act2 + `CTRL.pat_psum2) : `CTRL.pat_psum1;
         want_delta = type_a_at_edge ? want_psum : `CTRL.pat_delta;
@@ -126,9 +134,9 @@ module tb_tdf_array #(
                     previous_state = pe_state;
                 end
                 always @(posedge clk) begin
-                    t_row = ((gr % 2) == `CTRL.phase[1]);
-                    t_col = ((gc % 2) == `CTRL.phase[0]);
-                    if (check_captures && LOW_POWER_MASK && tdf_busy && `CTRL.state == `TDF_S_LAUNCH) begin
+                    t_row = ((gr % 2) == `CTRL.array_phase[1]);
+                    t_col = ((gc % 2) == `CTRL.array_phase[0]);
+                    if (check_captures && LOW_POWER_MASK && tdf_busy && `CTRL.array_state == `TDF_S_LAUNCH) begin
                         want_w = (t_row && t_col) ? `CTRL.pat_weight : 8'd0;
                         want_a = t_row ? (t_col ? `CTRL.pat_act1 : `CTRL.pat_act2) : 8'd0;
                         want_p = t_col ? (t_row ? `CTRL.v2_psum  : `CTRL.v1_psum)  : 0;
@@ -137,11 +145,11 @@ module tb_tdf_array #(
                         if (pe_state !== {want_w, want_a, want_p, want_d}) begin
                             errors = errors + 1;
                             $display("FAIL: pre-launch PE(%0d,%0d) phase %0d w=%h a=%h p=%h d=%h want %h %h %h %h", gr, gc,
-                                     `CTRL.phase, pe_state[63:56], pe_state[55:48], pe_state[47:24], pe_state[23:0],
+                                     `CTRL.array_phase, pe_state[63:56], pe_state[55:48], pe_state[47:24], pe_state[23:0],
                                      want_w, want_a, want_p, want_d);
                         end
                     end
-                    if (check_captures && LOW_POWER_MASK && tdf_busy && `CTRL.state == `TDF_S_CAPTURE && t_col && !t_row) begin
+                    if (check_captures && LOW_POWER_MASK && tdf_busy && `CTRL.array_state == `TDF_S_CAPTURE && t_col && !t_row) begin
                         state_checks = state_checks + 1;
                         if (pe_state[47:0] !== {`CTRL.v2_psum, `CTRL.v2_delta}) begin
                             errors = errors + 1;
@@ -151,8 +159,8 @@ module tb_tdf_array #(
                     end
                 end
                 always @(posedge clk) begin
-                    if (tdf_busy && `CTRL.state == `TDF_S_CAPTURE && check_captures &&
-                        (gr % 2) == `CTRL.phase[1] && (gc % 2) == `CTRL.phase[0]) begin
+                    if (tdf_busy && `CTRL.array_state == `TDF_S_CAPTURE && check_captures &&
+                        (gr % 2) == `CTRL.array_phase[1] && (gc % 2) == `CTRL.array_phase[0]) begin
                         #2;  // after the capture edge
                         capture_checks = capture_checks + 1;
                         if (dut.u_pe_array.g_row[gr].g_col[gc].u_pe.psum_reg !== want_psum ||
@@ -173,11 +181,11 @@ module tb_tdf_array #(
     // real-transition activation and faulty-bit check at the faulted PE
     reg raw_before_launch, excited_at_capture, real_transition, faulted_is_target;
     always @(posedge clk) begin
-        if (tdf_busy && `CTRL.state == `TDF_S_LAUNCH) raw_before_launch = (any_raw === 1'b1);
-        if (tdf_busy && `CTRL.state == `TDF_S_CAPTURE) begin
+        if (tdf_busy && `CTRL.array_state == `TDF_S_LAUNCH) raw_before_launch = (any_raw === 1'b1);
+        if (tdf_busy && `CTRL.array_state == `TDF_S_CAPTURE) begin
             excited_at_capture = (any_excited === 1'b1);
             real_transition = (raw_before_launch != fault_val) && ((any_raw === 1'b1) == fault_val);
-            faulted_is_target = ((FAULT_ROW % 2) == `CTRL.phase[1]) && ((FAULT_COL % 2) == `CTRL.phase[0]);
+            faulted_is_target = ((FAULT_ROW % 2) == `CTRL.array_phase[1]) && ((FAULT_COL % 2) == `CTRL.array_phase[0]);
             if (excited_at_capture && real_transition) activated_captures = activated_captures + 1;
             if (check_faulty_bit && excited_at_capture && real_transition && `CTRL.is_type_a && faulted_is_target) begin
                 #2;
@@ -196,24 +204,24 @@ module tb_tdf_array #(
     always @(posedge clk) begin
         if (tdf_busy && last_edge > 0) begin
             interval_checks = interval_checks + 1;
-            if (($realtime - last_edge) != ((`CTRL.state == `TDF_S_CAPTURE) ? FAST_PERIOD_NS : SLOW_PERIOD_NS)) begin
+            if (($realtime - last_edge) != ((`CTRL.array_state == `TDF_S_CAPTURE) ? FAST_PERIOD_NS : SLOW_PERIOD_NS)) begin
                 errors = errors + 1;
-                $display("FAIL: interval %0t before edge in state %0d", $realtime - last_edge, `CTRL.state);
+                $display("FAIL: interval %0t before edge in state %0d", $realtime - last_edge, `CTRL.array_state);
             end
             schedule_checks = schedule_checks + 1;
             if (LOW_POWER_MASK)
             for (lane = 0; lane < COLS; lane = lane + 1)
-                if ((lane % 2) != `CTRL.phase[0] &&
+                if ((lane % 2) != `CTRL.array_phase[0] &&
                     (`CTRL.psum_in[lane*PSUM_WIDTH +: PSUM_WIDTH] !== 0 || `CTRL.delta_in[lane*PSUM_WIDTH +: PSUM_WIDTH] !== 0 ||
                      `CTRL.weight_in[lane*8 +: 8] !== 0)) begin
                     errors = errors + 1;
-                    $display("FAIL: non-target column %0d not zero (phase %0d)", lane, `CTRL.phase);
+                    $display("FAIL: non-target column %0d not zero (phase %0d)", lane, `CTRL.array_phase);
                 end
             if (LOW_POWER_MASK)
             for (lane = 0; lane < ROWS; lane = lane + 1)
-                if ((lane % 2) != `CTRL.phase[1] && `CTRL.act_in[lane*8 +: 8] !== 0) begin
+                if ((lane % 2) != `CTRL.array_phase[1] && `CTRL.act_in[lane*8 +: 8] !== 0) begin
                     errors = errors + 1;
-                    $display("FAIL: non-target row %0d act not zero (phase %0d)", lane, `CTRL.phase);
+                    $display("FAIL: non-target row %0d act not zero (phase %0d)", lane, `CTRL.array_phase);
                 end
         end
         last_edge = $realtime;
@@ -229,10 +237,11 @@ module tb_tdf_array #(
         begin
             @(negedge clk); tdf_start = 1;
             @(negedge clk); tdf_start = 0;
+            repeat (3) @(negedge clk);   // registered busy/done lag the start; the previous run's done is still high
             watchdog = 0;
             while (!tdf_done && watchdog < 2000000) begin @(negedge clk); watchdog = watchdog + 1; end
             if (watchdog >= 2000000) begin errors = errors + 1; $display("FAIL: timeout"); end
-            @(negedge clk);
+            repeat (3) @(negedge clk);
         end
     endtask
 

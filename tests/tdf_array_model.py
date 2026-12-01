@@ -7,8 +7,12 @@ other rows; target rows hold A1 in target columns and A2 in the others. Every
 target's capture is checked against the closed form:
   type A: psum = delta = W*A2 + P2      type B: delta = D, psum = P1
 
-Usage: python tests/tdf_array_model.py ROWS COLS NUM_PATTERNS NUM_PHASES FIRST_PHASE [out_dir]
-Writes <out_dir>/tdfa_golden_R<r>_C<c>_N<n>_PH<ph>_F<f>.txt : "<signature hex> <patterns> <cycles>"
+Observe last row (OBSERVE=1): the MISR takes one extra sample AT the capture edge, of the bottom row's
+psum/delta, which were launched one fast interval earlier. It exercises the register-output -> fold -> MISR
+path at speed, the last row's only at-speed observation (interior rows are observed by the PE below).
+
+Usage: python tests/tdf_array_model.py ROWS COLS NUM_PATTERNS NUM_PHASES FIRST_PHASE [out_dir [OBSERVE]]
+Writes <out_dir>/tdfa_golden_R<r>_C<c>_N<n>_PH<ph>_F<f>[_O1].txt : "<signature hex> <patterns> <cycles> <checks>"
 """
 import os
 import sys
@@ -53,7 +57,7 @@ class Array:
         return out
 
 
-def run(rows, cols, num_patterns, num_phases, first_phase):
+def run(rows, cols, num_patterns, num_phases, first_phase, observe=False, stats=None):
     arr = Array(rows, cols)
     shift_d_len = max(rows, cols)
     lfsr, sig, cycles, checks = LFSR_SEED, 0, 0, 0
@@ -99,8 +103,20 @@ def run(rows, cols, num_patterns, num_phases, first_phase):
                 r = pos(rows, k)
                 arr.edge(1, 0, 0, cols_bus(w if target_row[r] else 0), zr, cols_bus(v1[0]), cols_bus(v1[1]))
             launch = v1 if target_row[0] else v2
+            before = [(arr.p[rows - 1][c], arr.d[rows - 1][c]) for c in range(cols)]
             arr.edge(0, 1, int(type_a), zc, rows_bus(a2 if target_col[0] else 0),
                      cols_bus(launch[0]), cols_bus(launch[1]))
+            if stats is not None:  # bottom-row register bit transitions at the LAUNCH edge (what the sample observes)
+                for c in range(cols):
+                    if target_row[rows - 1] and target_col[c]:
+                        for kind, old, new in (("psum", before[c][0], arr.p[rows - 1][c]), ("delta", before[c][1], arr.d[rows - 1][c])):
+                            for b in range(PSUM_W):
+                                ob, nb = (old >> b) & 1, (new >> b) & 1
+                                if ob != nb:
+                                    key = (kind, b, "rise" if nb else "fall")
+                                    stats[key] = stats.get(key, 0) + 1
+            if observe:  # OBSERVE: the MISR samples the bottom row at the capture edge, before the capture update
+                sig = misr_step(sig, arr.fold())
             arr.edge(0, 1, int(type_a), zc, zr, cols_bus(v2[0]), cols_bus(v2[1]))  # CAPTURE
             want_p = ((w * a2 + p2) & MASK) if type_a else p1
             want_d = ((w * a2 + p2) & MASK) if type_a else dval
@@ -122,9 +138,10 @@ def run(rows, cols, num_patterns, num_phases, first_phase):
 def main():
     rows, cols, num_patterns, num_phases, first_phase = (int(v) for v in sys.argv[1:6])
     out_dir = sys.argv[6] if len(sys.argv) > 6 else "data/bist"
+    observe = len(sys.argv) > 7 and int(sys.argv[7]) != 0
     os.makedirs(out_dir, exist_ok=True)
-    sig, count, cycles, checks = run(rows, cols, num_patterns, num_phases, first_phase)
-    name = f"tdfa_golden_R{rows}_C{cols}_N{num_patterns}_PH{num_phases}_F{first_phase}.txt"
+    sig, count, cycles, checks = run(rows, cols, num_patterns, num_phases, first_phase, observe)
+    name = f"tdfa_golden_R{rows}_C{cols}_N{num_patterns}_PH{num_phases}_F{first_phase}{'_O1' if observe else ''}.txt"
     with open(os.path.join(out_dir, name), "w") as f:
         f.write(f"{sig:012x} {count} {cycles} {checks}\n")
     print(f"TDF array R{rows} C{cols} N{num_patterns} PH{num_phases} F{first_phase}: "

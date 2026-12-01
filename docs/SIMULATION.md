@@ -121,6 +121,54 @@ python tests\plot_tdf_wave.py waveforms\tdf_STR.vcd docs\figures\tdf_STR.png
 
 Use `+WAVE=STF` for slow-to-fall. Run `set TDF_INJECT=` and rebuild to go back.
 
+Generalized array (`tdf_array_model.py` arguments: `ROWS COLS NUM_PATTERNS NUM_PHASES FIRST_PHASE [out_dir [OBSERVE]]`;
+`OBSERVE=1` writes the goldens of the default last-row capture-edge sample, with the suffix `_O1`):
+
+```bat
+python tests\tdf_array_model.py 4 4 64 4 0 data\bist 1
+python tests\tdf_array_model.py 4 4 64 4 0
+vsim -c -quiet tb_tdf_array -gROWS=4 -gCOLS=4 +GOLDEN=data\bist\tdfa_golden_R4_C4_N64_PH4_F0_O1.txt -do "run -all; quit -f"
+vsim -c -quiet tb_tdf_array -gROWS=2 -gCOLS=2 -gOBSERVE_LAST_ROW=0 +GOLDEN=data\bist\tdfa_golden_R2_C2_N64_PH4_F0.txt +REFERENCE=data\bist\tdf_golden_N64_PH4_F0.txt -do "run -all; quit -f"
+vsim -c -quiet tb_tdf_array -gROWS=4 -gCOLS=4 -gREGISTER_OUTPUTS=0 +GOLDEN=data\bist\tdfa_golden_R4_C4_N64_PH4_F0_O1.txt -do "run -all; quit -f"
+vsim -c -quiet tb_tdf_array_campaign -gROWS=4 -gCOLS=4 -gSITE_ROW=3 -gSITE_COL=3 -gALL_PHASES=1 +GOLDEN=data\bist\tdfa_golden_R4_C4_N64_PH4_F0_O1.txt -do "run -all; quit -f"
+scripts\run_tdf_campaigns.bat > waveforms\tdf_array_campaign.log
+```
+
+Design options of `tdf_array_controller` / `pe_tdf_array_top` (all testbenches accept the same `-g` names):
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `REGISTER_OUTPUTS` | 1 | 1: one flop stage on every array-facing control (row-0 launch from a flop); 0: combinational decode (earlier baseline). Signatures and cycle counts are identical |
+| `OBSERVE_LAST_ROW` | 1 | 1: extra MISR sample at the capture edge, the only at-speed observation of the last row's psum/delta outputs; 0: earlier signatures (goldens without `_O1`) |
+| `ALLOW_WIDE_COLS` | 0 | 1: skip the `COLS <= 24` fold check (TDF single-PE fault model only; the stuck-at BIST misses faults at 48 and 96 columns) |
+| `LOW_POWER_MASK` | 1 | 0: no zeroing of non-target lanes (toggle baseline) |
+
+Lockstep equivalence of the output stage, the fold analysis and the area/timing scripts:
+
+```bat
+vsim -c -quiet tb_tdf_launch_lockstep -gROWS=3 -gCOLS=5 -do "run -all; quit -f"
+python tests\fold_masking.py 4 24 25 48 50 96
+sh scripts/vivado/run_area.sh
+vivado -mode batch -source scripts/vivado/launch_timing.tcl -tclargs <repo> <out> 4 4 1
+vivado -mode batch -source scripts/vivado/pe_timing.tcl -tclargs <repo> <out>
+```
+
+Control runs of the campaign testbench: `-gOBSERVE_LAST_ROW=0 -gFORCE_LAST_ROW_Q=1 -gEXPECT_UNDETECTED=96`
+(last-row output faults must stay undetected without the sample), `-gFAST_PERIOD_NS=20 -gEXPECT_NO_DETECTION=1`
+(nothing detected without an at-speed interval), `-gEXPECT_NO_GLITCH=1`, `+RECORD=<csv>` (one line per
+excited or differing capture).
+
+### 2.10 Parameter checks (any build)
+
+Illegal TDF and stuck-at controller parameters stop elaboration; the error names the check
+(`Module 'tdf_config_error_<check>' is not defined`, `bist_config_error_<check>` for the stuck-at
+controller). The script runs 29 illegal and 14
+legal configurations and prints PASS/FAIL per case:
+
+```bat
+scripts\run_param_checks.bat
+```
+
 ## 3. Testbench overrides
 
 | Option | Meaning |

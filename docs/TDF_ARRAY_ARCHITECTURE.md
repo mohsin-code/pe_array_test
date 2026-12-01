@@ -1,6 +1,7 @@
 # Transition-Delay Test for ROWS x COLS Arrays — Architecture Proposal
 
-Status: proposal (Phase 1), reviewed, then implemented. Section 3 was corrected after review. The verified 2x2 implementation (`tdf_controller.v`,
+Status: proposal (Phase 1), reviewed, then implemented. Section 3 was corrected after review; section 8 lists
+the later changes (output stage, last-row observation, column-count limits). The verified 2x2 implementation (`tdf_controller.v`,
 `pe_tdf_cell_top.v`, `tdf_model.py`) is kept unchanged as the regression reference.
 The generalized version is new code: `tdf_array_controller.v`, `pe_tdf_array_top.v`,
 `tdf_array_model.py`. `pe.v` and `pe_array.v` do not change.
@@ -95,15 +96,17 @@ Then LOAD_W (ROWS cycles), LAUNCH, CAPTURE at speed, ZERO_W2, SHIFT_OUT. Cycles 
 
 ### 3.1 Observability (what the MISR sees)
 
-* The MISR samples only the **bottom row** each SHIFT_OUT cycle. During shift-out every PE loads
+* The MISR samples only the **bottom row** each SHIFT_OUT cycle, plus one sample at the capture edge
+  (section 8.2). During shift-out every PE loads
   `up.delta` (W = 0), so the **delta** of every row reaches the MISR; the **psum** of rows other
   than the bottom one is not observed (type A: overwritten by up.delta; type B: held). A target's
   psum capture is checked by testbench probes, not by the signature.
 * In target columns the non-target rows hold the upper PEs' at-speed captures, not zeros, and
   these also enter the MISR. The golden model therefore simulates the whole array cycle by cycle.
-* The fold rotates column c by `11*c mod 48`; column 24 would rotate by exactly 24 and swap the psum
-  and delta halves, so for COLS >= 25 it can cancel column 0 in type A (psum == delta). Not an issue
-  up to 24 columns; change the rotation step before going wider.
+* The fold rotates column c by `11*c mod 48`. A rotation is a bijection, so an error confined to one
+  column is never cancelled at any column count; identical errors in several columns can cancel
+  (column 24 swaps the psum and delta halves, so in type A it matches column 0). Both controllers
+  reject COLS > 24 unless `ALLOW_WIDE_COLS=1`; see section 8.3 and TDF_REPORT section 10.
 * One signature per run: no per-phase or per-pattern diagnosis.
 
 ## 4. Odd dimensions
@@ -139,5 +142,27 @@ the at-speed clock request, and the stuck-at BIST.
 
 PE: zero added (one shared psum gate per array, as before). Controller: the state machine and
 pattern registers are fixed size; the stimulus driver grows O(ROWS + COLS); the MISR fold grows
-O(COLS). Test time grows linearly: `4 phases x patterns x (5R + max(R,C) + 4)`. To be measured with
-Vivado out-of-context synthesis after the regression passes.
+O(COLS). Test time grows linearly: `4 phases x patterns x (5R + max(R,C) + 4)`. Measured with Vivado
+out-of-context synthesis: TDF_REPORT section 7.
+
+## 8. Later changes
+
+### 8.1 Controller output stage (`REGISTER_OUTPUTS`, default 1)
+
+The enables, the four pre-mask bus values and the fast-clock request pass through one flop stage, so
+a row-0 launch comes from a flop like a PE-to-PE launch. The array sees the FSM one cycle late;
+`busy`, `done`, the MISR sample enable and the MISR clear are delayed to match. The four-phase sequence,
+signatures and cycle counts do not change (lockstep testbench). The fast-clock request now goes high one
+interval before the fast interval. Reason, measurements and limits: TDF_REPORT section 8.
+
+### 8.2 Last-row observation (`OBSERVE_LAST_ROW`, default 1)
+
+One extra MISR sample at the capture edge, of the bottom row's psum/delta (launched one fast interval
+earlier). The last row has no PE below; this sample is its observer. No new state or cycle. With the
+parameter at 0 the earlier signatures are reproduced. TDF_REPORT section 9.
+
+### 8.3 Column count
+
+Single-PE faults are never cancelled by the fold at any COLS. Identical errors in several columns can
+cancel (measured in the stuck-at BIST at 48 and 96 columns), so `COLS <= 24` is enforced at elaboration
+in both controllers; `ALLOW_WIDE_COLS=1` lifts it. TDF_REPORT section 10.

@@ -66,6 +66,20 @@ module tdf_controller #(
     localparam ROWS = 2, COLS = 2;
     localparam MISR_WIDTH = 2 * PSUM_WIDTH;
 
+    // ---------------- parameter checks ----------------
+    // An illegal configuration instantiates a module that does not exist, so
+    // elaboration stops before time 0 and the error message names the failed check.
+    generate
+        if (NUM_PATTERNS < 2 || NUM_PATTERNS > 65536)
+                                                  tdf_config_error_num_patterns_must_be_2_to_65536 u_check_patterns();
+        if (NUM_PHASES < 1 || NUM_PHASES > 4)     tdf_config_error_num_phases_must_be_1_to_4 u_check_num_phases();
+        if (FIRST_PHASE < 0 || FIRST_PHASE > 3)   tdf_config_error_first_phase_must_be_0_to_3 u_check_first_phase();
+        if (FIRST_PHASE + NUM_PHASES > 4)         tdf_config_error_first_phase_plus_num_phases_exceeds_4 u_check_phase_range();
+        if (MISR_WIDTH != 48)                     tdf_config_error_misr_width_must_be_48_psum_width_24 u_check_misr();
+        if (2*ACT_WIDTH + WEIGHT_WIDTH + PSUM_WIDTH > 64)
+                                                  tdf_config_error_pattern_fields_exceed_64_bit_lfsr_word u_check_lfsr();
+    endgenerate
+
     reg [3:0]  state;
     reg [15:0] cycle_in_state;
     reg [15:0] pattern_index;

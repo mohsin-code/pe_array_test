@@ -1,0 +1,105 @@
+=== stuck-at campaign, site (0,0), ROWS=2 COLS=24
+# ---- stuck-at coverage (3 sites, 16 MAC patterns + 25 bypass patterns) ----
+# node 0: 16 / 16 detected
+# node 1: 16 / 16 detected
+# node 2: 48 / 48 detected
+# node 3: 48 / 48 detected
+# node 4: 32 / 32 detected
+# node 5: 48 / 48 detected
+# node 6: 2 / 2 detected
+# node 7: 48 / 48 detected
+# TOTAL: 258 / 258 detected = 100.00%
+# PASS: tb_fault_campaign
+=== stuck-at campaign, site (0,0), ROWS=2 COLS=26
+# ---- stuck-at coverage (3 sites, 16 MAC patterns + 25 bypass patterns) ----
+# node 0: 16 / 16 detected
+# node 1: 16 / 16 detected
+# node 2: 48 / 48 detected
+# node 3: 48 / 48 detected
+# node 4: 32 / 32 detected
+# node 5: 48 / 48 detected
+# node 6: 2 / 2 detected
+# node 7: 48 / 48 detected
+# TOTAL: 258 / 258 detected = 100.00%
+# PASS: tb_fault_campaign
+=== stuck-at campaign, site (0,0), ROWS=2 COLS=32
+# ---- stuck-at coverage (3 sites, 16 MAC patterns + 25 bypass patterns) ----
+# node 0: 16 / 16 detected
+# node 1: 16 / 16 detected
+# node 2: 48 / 48 detected
+# node 3: 48 / 48 detected
+# node 4: 32 / 32 detected
+# node 5: 48 / 48 detected
+# node 6: 2 / 2 detected
+# node 7: 48 / 48 detected
+# TOTAL: 258 / 258 detected = 100.00%
+# PASS: tb_fault_campaign
+=== stuck-at campaign, site (0,0), ROWS=2 COLS=48
+# UNDETECTED: PE(0,0) node 1 bit 0 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 0 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 1 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 1 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 2 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 2 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 3 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 3 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 4 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 4 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 5 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 5 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 6 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 6 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 7 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 7 stuck-at-1
+# ---- stuck-at coverage (3 sites, 16 MAC patterns + 25 bypass patterns) ----
+# node 0: 16 / 16 detected
+# node 1: 0 / 16 detected
+# node 2: 48 / 48 detected
+# node 3: 48 / 48 detected
+# node 4: 32 / 32 detected
+# node 5: 48 / 48 detected
+# node 6: 2 / 2 detected
+# node 7: 48 / 48 detected
+# TOTAL: 242 / 258 detected = 93.79%
+# PASS: tb_fault_campaign
+=== stuck-at campaign, site (0,0), ROWS=2 COLS=50
+# ---- stuck-at coverage (3 sites, 16 MAC patterns + 25 bypass patterns) ----
+# node 0: 16 / 16 detected
+# node 1: 16 / 16 detected
+# node 2: 48 / 48 detected
+# node 3: 48 / 48 detected
+# node 4: 32 / 32 detected
+# node 5: 48 / 48 detected
+# node 6: 2 / 2 detected
+# node 7: 48 / 48 detected
+# TOTAL: 258 / 258 detected = 100.00%
+# PASS: tb_fault_campaign
+=== stuck-at campaign, site (0,0), ROWS=2 COLS=96
+# UNDETECTED: PE(0,0) node 1 bit 0 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 0 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 1 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 1 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 2 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 2 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 3 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 3 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 4 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 4 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 5 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 5 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 6 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 6 stuck-at-1
+# UNDETECTED: PE(0,0) node 1 bit 7 stuck-at-0
+# UNDETECTED: PE(0,0) node 1 bit 7 stuck-at-1
+# ---- stuck-at coverage (3 sites, 16 MAC patterns + 25 bypass patterns) ----
+# node 0: 16 / 16 detected
+# node 1: 0 / 16 detected
+# node 2: 48 / 48 detected
+# node 3: 48 / 48 detected
+# node 4: 32 / 32 detected
+# node 5: 48 / 48 detected
+# node 6: 2 / 2 detected
+# node 7: 48 / 48 detected
+# TOTAL: 242 / 258 detected = 93.79%
+# PASS: tb_fault_campaign
+done

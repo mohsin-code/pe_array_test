@@ -18,7 +18,8 @@ module pe_array_bist_top #(
     parameter WEIGHT_WIDTH      = 8,
     parameter ACT_WIDTH         = 8,
     parameter PSUM_WIDTH        = 24,
-    parameter NUM_MAC_PATTERNS  = 16
+    parameter NUM_MAC_PATTERNS  = 16,
+    parameter ALLOW_WIDE_COLS   = 0
 )(
     input clk,
     input rst_n,
@@ -56,7 +57,7 @@ module pe_array_bist_top #(
 
     test_controller #(
         .ROWS(ROWS), .COLS(COLS), .WEIGHT_WIDTH(WEIGHT_WIDTH), .ACT_WIDTH(ACT_WIDTH),
-        .PSUM_WIDTH(PSUM_WIDTH), .NUM_MAC_PATTERNS(NUM_MAC_PATTERNS)
+        .PSUM_WIDTH(PSUM_WIDTH), .NUM_MAC_PATTERNS(NUM_MAC_PATTERNS), .ALLOW_WIDE_COLS(ALLOW_WIDE_COLS)
     ) u_test_controller (
         .clk(clk), .rst_n(rst_n), .start(bist_start),
         .busy(bist_busy), .done(bist_done), .pass(bist_pass),

@@ -9,7 +9,9 @@ module tb_fault_campaign #(
     parameter ROWS = 4,
     parameter COLS = 4,
     parameter NUM_MAC_PATTERNS  = 16,
-    parameter MIN_COVERAGE_PERCENT = 100
+    parameter MIN_COVERAGE_PERCENT = 100,
+    parameter SITE_ONLY = -1,    // -1: all three sites; 0, 1, 2: only that site
+    parameter ALLOW_WIDE_COLS = 0
 );
     localparam WEIGHT_WIDTH = 8, ACT_WIDTH = 8, PSUM_WIDTH = 24, SIG_WIDTH = 2*PSUM_WIDTH;
     localparam NUM_SITES = 3;
@@ -30,7 +32,7 @@ module tb_fault_campaign #(
     wire [SIG_WIDTH-1:0] bist_signature;
     wire [31:0] bist_cycle_count;
 
-    pe_array_bist_top #(.ROWS(ROWS), .COLS(COLS), .NUM_MAC_PATTERNS(NUM_MAC_PATTERNS)) dut (
+    pe_array_bist_top #(.ROWS(ROWS), .COLS(COLS), .NUM_MAC_PATTERNS(NUM_MAC_PATTERNS), .ALLOW_WIDE_COLS(ALLOW_WIDE_COLS)) dut (
         .clk(clk), .rst_n(rst_n),
         .func_wt_en(1'b0), .func_main_en(1'b0),
         .func_weight_in({COLS*WEIGHT_WIDTH{1'b0}}), .func_act_in({ROWS*ACT_WIDTH{1'b0}}),
@@ -95,7 +97,7 @@ module tb_fault_campaign #(
         run_bist;                                         // sanity: fault-free must pass
         if (bist_pass !== 1'b1) begin errors = errors + 1; $display("FAIL: fault-free run did not pass"); end
 
-        for (site = 0; site < NUM_SITES; site = site + 1) begin
+        for (site = (SITE_ONLY < 0 ? 0 : SITE_ONLY); site < (SITE_ONLY < 0 ? NUM_SITES : SITE_ONLY + 1); site = site + 1) begin
             case (site)
                 0: begin fault_row = 0;        fault_col = 0;        end
                 1: begin fault_row = ROWS/2;   fault_col = COLS/2;   end
